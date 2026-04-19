@@ -187,10 +187,10 @@ class SpellingPage(QWidget):
         q_layout.addWidget(self.type_label)
 
         self.question_label = QLabel("")
-        self.question_label.setStyleSheet("font-size: 20px; font-weight: bold;")
+        self.question_label.setStyleSheet("font-size: 20px; font-weight: bold; margin-bottom: 20px; font-family: 'Microsoft YaHei', 'SimHei', sans-serif; min-height: 80px;")
         self.question_label.setWordWrap(True)
         self.question_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.question_label.setMinimumHeight(60)
+        self.question_label.setMinimumWidth(400)
         q_layout.addWidget(self.question_label)
 
         self.phonetic_label = QLabel("")
