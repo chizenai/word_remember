@@ -135,6 +135,34 @@ class StorageService:
             key TEXT PRIMARY KEY,
             value TEXT
         );
+        
+        -- 练习会话表（支持多种练习模式）
+        CREATE TABLE IF NOT EXISTS practice_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            practice_type TEXT NOT NULL,  -- spelling, flashcard, listening, fill_blank
+            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            ended_at TIMESTAMP,
+            total_questions INTEGER DEFAULT 0,
+            correct_count INTEGER DEFAULT 0
+        );
+        
+        -- 练习记录表
+        CREATE TABLE IF NOT EXISTS practice_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL,
+            word_id INTEGER NOT NULL,
+            practice_type TEXT NOT NULL,
+            is_correct BOOLEAN NOT NULL,
+            user_input TEXT,
+            time_spent INTEGER,  -- 毫秒
+            answered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (session_id) REFERENCES practice_sessions(id) ON DELETE CASCADE,
+            FOREIGN KEY (word_id) REFERENCES words(id) ON DELETE CASCADE
+        );
+        
+        CREATE INDEX IF NOT EXISTS idx_practice_sessions_type ON practice_sessions(practice_type);
+        CREATE INDEX IF NOT EXISTS idx_practice_records_word ON practice_records(word_id);
+        CREATE INDEX IF NOT EXISTS idx_practice_records_session ON practice_records(session_id);
         """
         try:
             cursor = self.connection.cursor()
