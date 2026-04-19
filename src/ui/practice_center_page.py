@@ -1,9 +1,10 @@
 """练习中心页面 - 展示所有练习模式"""
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QLabel, QFrame, QMessageBox
+    QLabel, QFrame, QMessageBox, QSizePolicy
 )
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFont
 
 from src.services.storage_service import StorageService
 from src.services.practice_engine import PracticeEngine
@@ -22,24 +23,33 @@ class PracticeCenterPage(QWidget):
     def _setup_ui(self):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(40, 40, 40, 40)
-        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        layout.setSpacing(20)
 
         title = QLabel("🎯 练习中心")
-        title.setStyleSheet("font-size: 32px; font-weight: bold; margin-bottom: 10px;")
+        title_font = QFont()
+        title_font.setPointSize(24)
+        title_font.setBold(True)
+        title.setFont(title_font)
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
         desc = QLabel("选择一种练习模式，开始你的单词学习之旅")
-        desc.setStyleSheet("font-size: 16px; color: #6c757d; margin-bottom: 40px;")
+        desc_font = QFont()
+        desc_font.setPointSize(14)
+        desc.setFont(desc_font)
+        desc.setStyleSheet("color: #666666;")
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(desc)
 
-        cards_layout = QVBoxLayout()
-        cards_layout.setSpacing(20)
+        cards_container = QWidget()
+        cards_layout = QVBoxLayout(cards_container)
+        cards_layout.setSpacing(30)
+        cards_layout.setContentsMargins(0, 0, 0, 0)
 
-        row1_layout = QHBoxLayout()
-        row1_layout.setSpacing(20)
-        row1_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        row1 = QWidget()
+        row1_layout = QHBoxLayout(row1)
+        row1_layout.setSpacing(30)
+        row1_layout.setContentsMargins(0, 0, 0, 0)
 
         spelling_card = self._create_practice_card(
             "✍️ 拼写练习",
@@ -47,7 +57,7 @@ class PracticeCenterPage(QWidget):
             "#3498db",
             lambda: self._navigate_to("spelling")
         )
-        row1_layout.addWidget(spelling_card)
+        row1_layout.addWidget(spelling_card, 1)
 
         flashcard_card = self._create_practice_card(
             "🃏 闪卡模式",
@@ -55,13 +65,14 @@ class PracticeCenterPage(QWidget):
             "#9b59b6",
             lambda: self._navigate_to("flashcard")
         )
-        row1_layout.addWidget(flashcard_card)
+        row1_layout.addWidget(flashcard_card, 1)
 
-        cards_layout.addLayout(row1_layout)
+        cards_layout.addWidget(row1)
 
-        row2_layout = QHBoxLayout()
-        row2_layout.setSpacing(20)
-        row2_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        row2 = QWidget()
+        row2_layout = QHBoxLayout(row2)
+        row2_layout.setSpacing(30)
+        row2_layout.setContentsMargins(0, 0, 0, 0)
 
         listening_card = self._create_practice_card(
             "🎧 听力练习",
@@ -69,7 +80,7 @@ class PracticeCenterPage(QWidget):
             "#e67e22",
             lambda: self._navigate_to("listening")
         )
-        row2_layout.addWidget(listening_card)
+        row2_layout.addWidget(listening_card, 1)
 
         fill_blank_card = self._create_practice_card(
             "📝 填空练习",
@@ -77,52 +88,67 @@ class PracticeCenterPage(QWidget):
             "#27ae60",
             lambda: self._navigate_to("fill_blank")
         )
-        row2_layout.addWidget(fill_blank_card)
+        row2_layout.addWidget(fill_blank_card, 1)
 
-        cards_layout.addLayout(row2_layout)
+        cards_layout.addWidget(row2)
 
-        layout.addLayout(cards_layout)
+        layout.addWidget(cards_container)
         layout.addStretch()
 
-        stats_layout = QHBoxLayout()
+        stats_container = QWidget()
+        stats_layout = QHBoxLayout(stats_container)
+        stats_layout.setContentsMargins(0, 0, 0, 0)
         stats_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.stats_label = QLabel("")
-        self.stats_label.setStyleSheet("font-size: 14px; color: #6c757d;")
+        stats_font = QFont()
+        stats_font.setPointSize(12)
+        self.stats_label.setFont(stats_font)
+        self.stats_label.setStyleSheet("color: #666666;")
+        self.stats_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         stats_layout.addWidget(self.stats_label)
 
-        layout.addLayout(stats_layout)
+        layout.addWidget(stats_container)
 
     def _create_practice_card(self, title: str, description: str, color: str, callback) -> QFrame:
         """创建练习卡片"""
         card = QFrame()
+        card.setMinimumSize(300, 180)
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         card.setStyleSheet(f"""
             QFrame {{
                 background-color: white;
-                border: 2px solid {color};
+                border: 3px solid {color};
                 border-radius: 15px;
-                padding: 20px;
-                min-width: 280px;
-                min-height: 160px;
+                padding: 10px;
             }}
             QFrame:hover {{
-                background-color: {color}10;
-                border-width: 3px;
+                background-color: #f8f9fa;
+                border: 4px solid {color};
             }}
         """)
         card.setCursor(Qt.CursorShape.PointingHandCursor)
         card.mousePressEvent = lambda event: callback()
 
         layout = QVBoxLayout(card)
+        layout.setSpacing(15)
+        layout.setContentsMargins(20, 20, 20, 20)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         title_label = QLabel(title)
-        title_label.setStyleSheet(f"font-size: 24px; font-weight: bold; color: {color}; margin-bottom: 10px;")
+        title_font = QFont()
+        title_font.setPointSize(20)
+        title_font.setBold(True)
+        title_label.setFont(title_font)
+        title_label.setStyleSheet(f"color: {color}; background-color: transparent; border: none;")
         title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title_label)
 
         desc_label = QLabel(description)
-        desc_label.setStyleSheet("font-size: 14px; color: #6c757d;")
+        desc_font = QFont()
+        desc_font.setPointSize(12)
+        desc_label.setFont(desc_font)
+        desc_label.setStyleSheet("color: #555555; background-color: transparent; border: none;")
         desc_label.setWordWrap(True)
         desc_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(desc_label)
