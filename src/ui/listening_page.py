@@ -1,0 +1,598 @@
+"""听力练习页面"""
+from PyQt6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
+    QLabel, QFrame, QMessageBox, QSpinBox,
+    QStackedWidget, QProgressBar, QRadioButton, QGroupBox, QLineEdit, QButtonGroup
+)
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QKeySequence, QShortcut
+
+from src.services.storage_service import StorageService
+from src.services.practice_engine import PracticeEngine, PracticeQuestion
+from src.services.tts_service import TTSService, get_tts_service
+
+
+class ListeningPage(QWidget):
+    """听力练习页面"""
+
+    def __init__(self, storage: StorageService):
+        super().__init__()
+        self.storage = storage
+        self.practice_engine = PracticeEngine(storage)
+        self.tts_service: TTSService = get_tts_service()
+        self._current_question: PracticeQuestion = None
+        self._start_time = None
+        self._timer = QTimer()
+        self._timer.timeout.connect(self._update_timer)
+        self._elapsed_ms = 0
+        self._input_mode = "choice"
+        self._setup_ui()
+
+    def _setup_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(40, 40, 40, 40)
+
+        self.stack = QStackedWidget()
+        layout.addWidget(self.stack)
+
+        self.start_page = self._create_start_page()
+        self.stack.addWidget(self.start_page)
+
+        self.quiz_page = self._create_quiz_page()
+        self.stack.addWidget(self.quiz_page)
+
+        self.result_page = self._create_result_page()
+        self.stack.addWidget(self.result_page)
+
+        self._setup_shortcuts()
+
+    def _setup_shortcuts(self):
+        """设置快捷键"""
+        QShortcut(QKeySequence("Space"), self, self._play_pronunciation)
+        QShortcut(QKeySequence("Return"), self, self._submit_answer)
+        QShortcut(QKeySequence("Enter"), self, self._submit_answer)
+        QShortcut(QKeySequence("1"), self, lambda: self._select_option(0))
+        QShortcut(QKeySequence("2"), self, lambda: self._select_option(1))
+        QShortcut(QKeySequence("3"), self, lambda: self._select_option(2))
+        QShortcut(QKeySequence("4"), self, lambda: self._select_option(3))
+
+    def _create_start_page(self) -> QWidget:
+        """创建开始页面"""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        title = QLabel("🎧 听力练习")
+        title.setStyleSheet("font-size: 28px; font-weight: bold; margin-bottom: 20px;")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(title)
+
+        desc = QLabel("播放发音，选择或输入单词，提升听力和发音")
+        desc.setStyleSheet("font-size: 16px; color: #6c757d; margin-bottom: 30px;")
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(desc)
+
+        hint_label = QLabel("快捷键: 空格键播放发音 | 数字键1-4选择选项 | Enter提交")
+        hint_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 20px;")
+        hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(hint_label)
+
+        input_mode_group = QGroupBox("答题模式")
+        input_mode_layout = QVBoxLayout(input_mode_group)
+
+        self.radio_choice = QRadioButton("选择题模式")
+        self.radio_choice.setChecked(True)
+        self.radio_choice.toggled.connect(self._on_input_mode_changed)
+        input_mode_layout.addWidget(self.radio_choice)
+
+        self.radio_input = QRadioButton("输入拼写模式")
+        self.radio_input.toggled.connect(self._on_input_mode_changed)
+        input_mode_layout.addWidget(self.radio_input)
+
+        input_mode_group.setStyleSheet("""
+            QGroupBox {
+                font-size: 16px;
+                margin: 10px 0;
+                padding: 15px;
+                border: 1px solid #dee2e6;
+                border-radius: 8px;
+            }
+            QRadioButton {
+                font-size: 14px;
+                margin: 5px 0;
+            }
+        """)
+        layout.addWidget(input_mode_group)
+
+        mode_group = QGroupBox("练习模式")
+        mode_layout = QVBoxLayout(mode_group)
+
+        self.radio_all = QRadioButton("所有单词")
+        self.radio_all.setChecked(True)
+        mode_layout.addWidget(self.radio_all)
+
+        self.radio_error_prone = QRadioButton("易错单词优先")
+        mode_layout.addWidget(self.radio_error_prone)
+
+        mode_group.setStyleSheet("""
+            QGroupBox {
+                font-size: 16px;
+                margin: 20px 0;
+                padding: 15px;
+                border: 1px solid #dee2e6;
+                border-radius: 8px;
+            }
+            QRadioButton {
+                font-size: 14px;
+                margin: 5px 0;
+            }
+        """)
+        layout.addWidget(mode_group)
+
+        count_layout = QHBoxLayout()
+        count_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        count_label = QLabel("题目数量:")
+        count_label.setStyleSheet("font-size: 16px;")
+        count_layout.addWidget(count_label)
+
+        self.count_spin = QSpinBox()
+        self.count_spin.setRange(5, 50)
+        self.count_spin.setValue(10)
+        self.count_spin.setStyleSheet("font-size: 16px; padding: 5px;")
+        count_layout.addWidget(self.count_spin)
+        layout.addLayout(count_layout)
+
+        self.btn_start = QPushButton("🚀 开始练习")
+        self.btn_start.setStyleSheet("""
+            QPushButton {
+                background-color: #e67e22;
+                color: white;
+                font-size: 18px;
+                padding: 15px 40px;
+                border-radius: 8px;
+                border: none;
+                margin-top: 20px;
+            }
+            QPushButton:hover {
+                background-color: #d35400;
+            }
+        """)
+        self.btn_start.clicked.connect(self._start_practice)
+        layout.addWidget(self.btn_start, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        self.stats_label = QLabel()
+        self.stats_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-top: 30px;")
+        self.stats_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.stats_label)
+
+        return page
+
+    def _on_input_mode_changed(self):
+        """输入模式改变"""
+        if self.radio_choice.isChecked():
+            self._input_mode = "choice"
+        else:
+            self._input_mode = "input"
+
+    def _create_quiz_page(self) -> QWidget:
+        """创建练习页面"""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        top_layout = QHBoxLayout()
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setStyleSheet("""
+            QProgressBar {
+                border: none;
+                background-color: #ecf0f1;
+                height: 8px;
+                border-radius: 4px;
+            }
+            QProgressBar::chunk {
+                background-color: #e67e22;
+                border-radius: 4px;
+            }
+        """)
+        top_layout.addWidget(self.progress_bar)
+
+        self.timer_label = QLabel("⏱ 00:00")
+        self.timer_label.setStyleSheet("font-size: 16px; margin-left: 20px;")
+        top_layout.addWidget(self.timer_label)
+        layout.addLayout(top_layout)
+
+        self.question_frame = QFrame()
+        self.question_frame.setStyleSheet("""
+            QFrame {
+                background-color: #f8f9fa;
+                border-radius: 10px;
+                padding: 30px;
+            }
+        """)
+        q_layout = QVBoxLayout(self.question_frame)
+
+        self.type_label = QLabel("听力练习")
+        self.type_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 15px;")
+        self.type_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        q_layout.addWidget(self.type_label)
+
+        self.play_btn = QPushButton("🔊 播放发音 (空格键)")
+        self.play_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #3498db;
+                color: white;
+                font-size: 18px;
+                padding: 20px 40px;
+                border-radius: 10px;
+                border: none;
+                margin-bottom: 20px;
+            }
+            QPushButton:hover {
+                background-color: #2980b9;
+            }
+        """)
+        self.play_btn.clicked.connect(self._play_pronunciation)
+        q_layout.addWidget(self.play_btn, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        self.question_label = QLabel("请听发音并选择正确的单词")
+        self.question_label.setStyleSheet("font-size: 18px; margin-bottom: 20px; color: #6c757d;")
+        self.question_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        q_layout.addWidget(self.question_label)
+
+        self.options_frame = QFrame()
+        options_layout = QVBoxLayout(self.options_frame)
+        options_layout.setSpacing(10)
+
+        self.option_buttons = []
+        self.option_group = QButtonGroup(self)
+        for i in range(4):
+            btn = QPushButton()
+            btn.setStyleSheet("""
+                QPushButton {
+                    background-color: white;
+                    border: 2px solid #dee2e6;
+                    border-radius: 8px;
+                    padding: 15px;
+                    font-size: 18px;
+                    text-align: left;
+                    margin: 5px 0;
+                }
+                QPushButton:hover {
+                    border-color: #e67e22;
+                    background-color: #fff5eb;
+                }
+                QPushButton:checked {
+                    border-color: #e67e22;
+                    background-color: #fff5eb;
+                }
+            """)
+            btn.setCheckable(True)
+            btn.clicked.connect(lambda checked, idx=i: self._select_option(idx))
+            options_layout.addWidget(btn)
+            self.option_buttons.append(btn)
+            self.option_group.addButton(btn, i)
+
+        q_layout.addWidget(self.options_frame)
+
+        self.input_frame = QFrame()
+        input_layout = QHBoxLayout(self.input_frame)
+        input_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.answer_input = QLineEdit()
+        self.answer_input.setStyleSheet("""
+            QLineEdit {
+                font-size: 20px;
+                padding: 12px;
+                border: 2px solid #dee2e6;
+                border-radius: 8px;
+                min-width: 300px;
+            }
+            QLineEdit:focus {
+                border-color: #e67e22;
+            }
+        """)
+        self.answer_input.setPlaceholderText("请输入单词...")
+        input_layout.addWidget(self.answer_input)
+
+        q_layout.addWidget(self.input_frame)
+
+        self.btn_submit = QPushButton("提交答案 (Enter)")
+        self.btn_submit.setStyleSheet("""
+            QPushButton {
+                background-color: #28a745;
+                color: white;
+                font-size: 16px;
+                padding: 12px 30px;
+                border-radius: 8px;
+                border: none;
+                margin-top: 15px;
+            }
+            QPushButton:hover {
+                background-color: #218838;
+            }
+        """)
+        self.btn_submit.clicked.connect(self._submit_answer)
+        q_layout.addWidget(self.btn_submit, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        layout.addWidget(self.question_frame)
+
+        self.feedback_frame = QFrame()
+        self.feedback_frame.setVisible(False)
+        f_layout = QVBoxLayout(self.feedback_frame)
+
+        self.feedback_label = QLabel()
+        self.feedback_label.setStyleSheet("font-size: 18px; margin: 10px 0;")
+        self.feedback_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        f_layout.addWidget(self.feedback_label)
+
+        self.word_info_label = QLabel()
+        self.word_info_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-top: 10px;")
+        self.word_info_label.setWordWrap(True)
+        self.word_info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        f_layout.addWidget(self.word_info_label)
+
+        self.btn_next = QPushButton("下一题 →")
+        self.btn_next.setStyleSheet("""
+            QPushButton {
+                background-color: #e67e22;
+                color: white;
+                font-size: 16px;
+                padding: 10px 30px;
+                border-radius: 5px;
+                border: none;
+                margin-top: 15px;
+            }
+        """)
+        self.btn_next.clicked.connect(self._next_question)
+        f_layout.addWidget(self.btn_next, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        layout.addWidget(self.feedback_frame)
+        layout.addStretch()
+
+        return page
+
+    def _create_result_page(self) -> QWidget:
+        """创建结果页面"""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.result_title = QLabel("🎉 练习完成！")
+        self.result_title.setStyleSheet("font-size: 28px; font-weight: bold; margin-bottom: 20px;")
+        self.result_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.result_title)
+
+        self.result_stats = QLabel()
+        self.result_stats.setStyleSheet("font-size: 18px; margin-bottom: 30px;")
+        self.result_stats.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.result_stats)
+
+        btn_again = QPushButton("再来一轮")
+        btn_again.setStyleSheet("""
+            QPushButton {
+                background-color: #e67e22;
+                color: white;
+                font-size: 16px;
+                padding: 12px 30px;
+                border-radius: 5px;
+                border: none;
+            }
+        """)
+        btn_again.clicked.connect(lambda: self.stack.setCurrentIndex(0))
+        layout.addWidget(btn_again, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        return page
+
+    def refresh(self):
+        """刷新页面"""
+        from src.services.word_manager import WordManager
+        word_manager = WordManager(self.storage)
+        word_count = word_manager.get_word_count()
+        history = self.practice_engine.get_history("listening", limit=5)
+
+        if word_count == 0:
+            self.stats_label.setText("暂无单词，请先添加一些单词")
+            self.btn_start.setEnabled(False)
+        else:
+            total_reviews = len(history)
+            avg_accuracy = sum(s.accuracy for s in history) / len(history) * 100 if history else 0
+            self.stats_label.setText(f"共 {word_count} 个单词 | 最近 {total_reviews} 次练习平均正确率: {avg_accuracy:.0f}%")
+            self.btn_start.setEnabled(True)
+
+    def _start_practice(self):
+        """开始练习"""
+        count = self.count_spin.value()
+        mode = "all" if self.radio_all.isChecked() else "error_prone"
+
+        try:
+            session = self.practice_engine.start_session("listening", count, mode)
+        except ValueError as e:
+            QMessageBox.warning(self, "提示", str(e))
+            return
+
+        if self.practice_engine.get_remaining_count() == 0:
+            QMessageBox.warning(self, "提示", "没有可练习的单词")
+            return
+
+        self.progress_bar.setMaximum(count)
+        self.progress_bar.setValue(0)
+        self._answered_count = 0
+        self._elapsed_ms = 0
+        self._selected_option = None
+
+        self.stack.setCurrentIndex(1)
+        self._show_question()
+
+    def _show_question(self):
+        """显示题目"""
+        self._current_question = self.practice_engine.get_next_question()
+
+        if not self._current_question:
+            self._show_result()
+            return
+
+        self.feedback_frame.setVisible(False)
+        self._selected_option = None
+        self.option_group.setExclusive(False)
+        for btn in self.option_buttons:
+            btn.setChecked(False)
+            btn.setEnabled(True)
+            btn.setStyleSheet("""
+                QPushButton {
+                    background-color: white;
+                    border: 2px solid #dee2e6;
+                    border-radius: 8px;
+                    padding: 15px;
+                    font-size: 18px;
+                    text-align: left;
+                    margin: 5px 0;
+                }
+                QPushButton:hover {
+                    border-color: #e67e22;
+                    background-color: #fff5eb;
+                }
+            """)
+        self.option_group.setExclusive(True)
+
+        self.answer_input.clear()
+        self.answer_input.setEnabled(True)
+        self.btn_submit.setEnabled(True)
+
+        if self._input_mode == "choice":
+            self.options_frame.setVisible(True)
+            self.input_frame.setVisible(False)
+            options = self._current_question.options
+            for i, btn in enumerate(self.option_buttons):
+                if i < len(options):
+                    btn.setText(f"{i + 1}. {options[i].spelling}")
+                    btn.setVisible(True)
+                else:
+                    btn.setVisible(False)
+        else:
+            self.options_frame.setVisible(False)
+            self.input_frame.setVisible(True)
+            self.answer_input.setFocus()
+
+        self._start_time = self._timer.start(1000)
+        self._elapsed_ms = 0
+
+        QTimer.singleShot(100, self._play_pronunciation)
+
+    def _play_pronunciation(self):
+        """播放发音"""
+        if not self._current_question:
+            return
+        self.tts_service.speak(self._current_question.word.spelling, "en")
+
+    def _select_option(self, idx: int):
+        """选择选项"""
+        if self._input_mode != "choice":
+            return
+        if idx < len(self.option_buttons) and self.option_buttons[idx].isEnabled():
+            self._selected_option = idx
+
+    def _submit_answer(self):
+        """提交答案"""
+        if not self._current_question:
+            return
+
+        if self._input_mode == "choice":
+            if self._selected_option is None:
+                QMessageBox.information(self, "提示", "请先选择一个选项")
+                return
+            selected_word = self._current_question.options[self._selected_option]
+            user_answer = selected_word.spelling
+        else:
+            user_answer = self.answer_input.text().strip()
+            if not user_answer:
+                QMessageBox.information(self, "提示", "请输入单词")
+                return
+
+        self._timer.stop()
+        time_spent = self._elapsed_ms
+
+        result = self.practice_engine.submit_answer(
+            self._current_question,
+            user_answer,
+            time_spent
+        )
+
+        self._answered_count += 1
+        self.progress_bar.setValue(self._answered_count)
+
+        if self._input_mode == "choice":
+            for btn in self.option_buttons:
+                btn.setEnabled(False)
+
+            for i, btn in enumerate(self.option_buttons):
+                if i >= len(self._current_question.options):
+                    continue
+
+                word = self._current_question.options[i]
+                if word.id == self._current_question.word.id:
+                    btn.setStyleSheet("""
+                        QPushButton {
+                            background-color: #d4edda;
+                            border: 2px solid #28a745;
+                            border-radius: 8px;
+                            padding: 15px;
+                            font-size: 18px;
+                            text-align: left;
+                            margin: 5px 0;
+                        }
+                    """)
+                elif i == self._selected_option and not result.is_correct:
+                    btn.setStyleSheet("""
+                        QPushButton {
+                            background-color: #f8d7da;
+                            border: 2px solid #dc3545;
+                            border-radius: 8px;
+                            padding: 15px;
+                            font-size: 18px;
+                            text-align: left;
+                            margin: 5px 0;
+                        }
+                    """)
+        else:
+            self.answer_input.setEnabled(False)
+
+        self.btn_submit.setEnabled(False)
+
+        if result.is_correct:
+            self.feedback_label.setText("✅ 正确！")
+            self.feedback_label.setStyleSheet("font-size: 18px; color: #28a745; margin: 10px 0;")
+        else:
+            self.feedback_label.setText(f"❌ 错误！正确答案: {result.correct_answer}")
+            self.feedback_label.setStyleSheet("font-size: 18px; color: #dc3545; margin: 10px 0;")
+
+        word_info = f"释义: {self._current_question.word.definition}"
+        if self._current_question.word.phonetic:
+            word_info += f" | 音标: {self._current_question.word.phonetic}"
+        self.word_info_label.setText(word_info)
+
+        self.feedback_frame.setVisible(True)
+
+    def _update_timer(self):
+        """更新计时器"""
+        self._elapsed_ms += 1000
+        seconds = self._elapsed_ms // 1000
+        minutes = seconds // 60
+        seconds = seconds % 60
+        self.timer_label.setText(f"⏱ {minutes:02d}:{seconds:02d}")
+
+    def _next_question(self):
+        """下一题"""
+        self._show_question()
+
+    def _show_result(self):
+        """显示结果"""
+        self._timer.stop()
+        session = self.practice_engine.end_session()
+
+        if session:
+            accuracy = session.accuracy * 100
+            self.result_stats.setText(
+                f"答对 {session.correct_count} / {session.total_questions} 题\n"
+                f"正确率: {accuracy:.0f}%"
+            )
+
+        self.stack.setCurrentIndex(2)
