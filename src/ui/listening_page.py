@@ -21,16 +21,16 @@ class ListeningPage(QWidget):
         self.practice_engine = PracticeEngine(storage)
         self.tts_service: TTSService = get_tts_service()
         self._current_question: PracticeQuestion = None
-        self._start_time = None
         self._timer = QTimer()
         self._timer.timeout.connect(self._update_timer)
         self._elapsed_ms = 0
         self._input_mode = "choice"
         self._setup_ui()
+        self._setup_shortcuts()
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(40, 40, 40, 40)
+        layout.setContentsMargins(30, 30, 30, 30)
 
         self.stack = QStackedWidget()
         layout.addWidget(self.stack)
@@ -43,8 +43,6 @@ class ListeningPage(QWidget):
 
         self.result_page = self._create_result_page()
         self.stack.addWidget(self.result_page)
-
-        self._setup_shortcuts()
 
     def _setup_shortcuts(self):
         """设置快捷键"""
@@ -61,24 +59,43 @@ class ListeningPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
 
         title = QLabel("🎧 听力练习")
-        title.setStyleSheet("font-size: 28px; font-weight: bold; margin-bottom: 20px;")
+        title.setStyleSheet("font-size: 24px; font-weight: bold;")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
         desc = QLabel("播放发音，选择或输入单词，提升听力和发音")
-        desc.setStyleSheet("font-size: 16px; color: #6c757d; margin-bottom: 30px;")
+        desc.setStyleSheet("font-size: 14px; color: #666666;")
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(desc)
 
         hint_label = QLabel("快捷键: 空格键播放发音 | 数字键1-4选择选项 | Enter提交")
-        hint_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 20px;")
+        hint_label.setStyleSheet("font-size: 13px; color: #999999;")
         hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(hint_label)
 
         input_mode_group = QGroupBox("答题模式")
+        input_mode_group.setStyleSheet("""
+            QGroupBox {
+                font-size: 14px;
+                border: 1px solid #cccccc;
+                border-radius: 5px;
+                margin-top: 10px;
+                padding-top: 10px;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 3px;
+            }
+            QRadioButton {
+                font-size: 13px;
+            }
+        """)
         input_mode_layout = QVBoxLayout(input_mode_group)
+        input_mode_layout.setSpacing(5)
 
         self.radio_choice = QRadioButton("选择题模式")
         self.radio_choice.setChecked(True)
@@ -89,23 +106,28 @@ class ListeningPage(QWidget):
         self.radio_input.toggled.connect(self._on_input_mode_changed)
         input_mode_layout.addWidget(self.radio_input)
 
-        input_mode_group.setStyleSheet("""
-            QGroupBox {
-                font-size: 16px;
-                margin: 10px 0;
-                padding: 15px;
-                border: 1px solid #dee2e6;
-                border-radius: 8px;
-            }
-            QRadioButton {
-                font-size: 14px;
-                margin: 5px 0;
-            }
-        """)
         layout.addWidget(input_mode_group)
 
         mode_group = QGroupBox("练习模式")
+        mode_group.setStyleSheet("""
+            QGroupBox {
+                font-size: 14px;
+                border: 1px solid #cccccc;
+                border-radius: 5px;
+                margin-top: 10px;
+                padding-top: 10px;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 3px;
+            }
+            QRadioButton {
+                font-size: 13px;
+            }
+        """)
         mode_layout = QVBoxLayout(mode_group)
+        mode_layout.setSpacing(5)
 
         self.radio_all = QRadioButton("所有单词")
         self.radio_all.setChecked(True)
@@ -114,44 +136,34 @@ class ListeningPage(QWidget):
         self.radio_error_prone = QRadioButton("易错单词优先")
         mode_layout.addWidget(self.radio_error_prone)
 
-        mode_group.setStyleSheet("""
-            QGroupBox {
-                font-size: 16px;
-                margin: 20px 0;
-                padding: 15px;
-                border: 1px solid #dee2e6;
-                border-radius: 8px;
-            }
-            QRadioButton {
-                font-size: 14px;
-                margin: 5px 0;
-            }
-        """)
         layout.addWidget(mode_group)
 
-        count_layout = QHBoxLayout()
+        count_container = QWidget()
+        count_layout = QHBoxLayout(count_container)
         count_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        count_layout.setContentsMargins(0, 0, 0, 0)
+
         count_label = QLabel("题目数量:")
-        count_label.setStyleSheet("font-size: 16px;")
+        count_label.setStyleSheet("font-size: 14px;")
         count_layout.addWidget(count_label)
 
         self.count_spin = QSpinBox()
         self.count_spin.setRange(5, 50)
         self.count_spin.setValue(10)
-        self.count_spin.setStyleSheet("font-size: 16px; padding: 5px;")
+        self.count_spin.setStyleSheet("font-size: 14px; padding: 5px;")
         count_layout.addWidget(self.count_spin)
-        layout.addLayout(count_layout)
+
+        layout.addWidget(count_container)
 
         self.btn_start = QPushButton("🚀 开始练习")
         self.btn_start.setStyleSheet("""
             QPushButton {
                 background-color: #e67e22;
                 color: white;
-                font-size: 18px;
-                padding: 15px 40px;
-                border-radius: 8px;
+                font-size: 16px;
+                padding: 12px 30px;
+                border-radius: 5px;
                 border: none;
-                margin-top: 20px;
             }
             QPushButton:hover {
                 background-color: #d35400;
@@ -160,10 +172,12 @@ class ListeningPage(QWidget):
         self.btn_start.clicked.connect(self._start_practice)
         layout.addWidget(self.btn_start, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        self.stats_label = QLabel()
-        self.stats_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-top: 30px;")
+        self.stats_label = QLabel("")
+        self.stats_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.stats_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.stats_label)
+
+        layout.addStretch()
 
         return page
 
@@ -178,8 +192,13 @@ class ListeningPage(QWidget):
         """创建练习页面"""
         page = QWidget()
         layout = QVBoxLayout(page)
+        layout.setSpacing(15)
+        layout.setContentsMargins(20, 20, 20, 20)
 
-        top_layout = QHBoxLayout()
+        top_container = QWidget()
+        top_layout = QHBoxLayout(top_container)
+        top_layout.setContentsMargins(0, 0, 0, 0)
+
         self.progress_bar = QProgressBar()
         self.progress_bar.setStyleSheet("""
             QProgressBar {
@@ -193,25 +212,28 @@ class ListeningPage(QWidget):
                 border-radius: 4px;
             }
         """)
-        top_layout.addWidget(self.progress_bar)
+        top_layout.addWidget(self.progress_bar, 1)
 
         self.timer_label = QLabel("⏱ 00:00")
-        self.timer_label.setStyleSheet("font-size: 16px; margin-left: 20px;")
+        self.timer_label.setStyleSheet("font-size: 14px; margin-left: 15px;")
         top_layout.addWidget(self.timer_label)
-        layout.addLayout(top_layout)
 
-        self.question_frame = QFrame()
-        self.question_frame.setStyleSheet("""
+        layout.addWidget(top_container)
+
+        question_container = QFrame()
+        question_container.setStyleSheet("""
             QFrame {
                 background-color: #f8f9fa;
                 border-radius: 10px;
-                padding: 30px;
+                padding: 20px;
             }
         """)
-        q_layout = QVBoxLayout(self.question_frame)
+        q_layout = QVBoxLayout(question_container)
+        q_layout.setSpacing(15)
+        q_layout.setContentsMargins(30, 30, 30, 30)
 
         self.type_label = QLabel("听力练习")
-        self.type_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 15px;")
+        self.type_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.type_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         q_layout.addWidget(self.type_label)
 
@@ -220,11 +242,11 @@ class ListeningPage(QWidget):
             QPushButton {
                 background-color: #3498db;
                 color: white;
-                font-size: 18px;
-                padding: 20px 40px;
+                font-size: 16px;
+                padding: 15px 30px;
                 border-radius: 10px;
                 border: none;
-                margin-bottom: 20px;
+                margin-bottom: 10px;
             }
             QPushButton:hover {
                 background-color: #2980b9;
@@ -234,13 +256,14 @@ class ListeningPage(QWidget):
         q_layout.addWidget(self.play_btn, alignment=Qt.AlignmentFlag.AlignCenter)
 
         self.question_label = QLabel("请听发音并选择正确的单词")
-        self.question_label.setStyleSheet("font-size: 18px; margin-bottom: 20px; color: #6c757d;")
+        self.question_label.setStyleSheet("font-size: 14px; color: #666666;")
         self.question_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         q_layout.addWidget(self.question_label)
 
-        self.options_frame = QFrame()
-        options_layout = QVBoxLayout(self.options_frame)
+        self.options_container = QWidget()
+        options_layout = QVBoxLayout(self.options_container)
         options_layout.setSpacing(10)
+        options_layout.setContentsMargins(0, 0, 0, 0)
 
         self.option_buttons = []
         self.option_group = QButtonGroup(self)
@@ -249,12 +272,11 @@ class ListeningPage(QWidget):
             btn.setStyleSheet("""
                 QPushButton {
                     background-color: white;
-                    border: 2px solid #dee2e6;
+                    border: 2px solid #cccccc;
                     border-radius: 8px;
-                    padding: 15px;
-                    font-size: 18px;
+                    padding: 12px;
+                    font-size: 16px;
                     text-align: left;
-                    margin: 5px 0;
                 }
                 QPushButton:hover {
                     border-color: #e67e22;
@@ -271,20 +293,21 @@ class ListeningPage(QWidget):
             self.option_buttons.append(btn)
             self.option_group.addButton(btn, i)
 
-        q_layout.addWidget(self.options_frame)
+        q_layout.addWidget(self.options_container)
 
-        self.input_frame = QFrame()
-        input_layout = QHBoxLayout(self.input_frame)
+        self.input_container = QWidget()
+        input_layout = QHBoxLayout(self.input_container)
         input_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        input_layout.setContentsMargins(0, 0, 0, 0)
 
         self.answer_input = QLineEdit()
         self.answer_input.setStyleSheet("""
             QLineEdit {
-                font-size: 20px;
-                padding: 12px;
-                border: 2px solid #dee2e6;
-                border-radius: 8px;
-                min-width: 300px;
+                font-size: 18px;
+                padding: 10px;
+                border: 2px solid #cccccc;
+                border-radius: 5px;
+                min-width: 250px;
             }
             QLineEdit:focus {
                 border-color: #e67e22;
@@ -293,18 +316,18 @@ class ListeningPage(QWidget):
         self.answer_input.setPlaceholderText("请输入单词...")
         input_layout.addWidget(self.answer_input)
 
-        q_layout.addWidget(self.input_frame)
+        q_layout.addWidget(self.input_container)
 
         self.btn_submit = QPushButton("提交答案 (Enter)")
         self.btn_submit.setStyleSheet("""
             QPushButton {
                 background-color: #28a745;
                 color: white;
-                font-size: 16px;
-                padding: 12px 30px;
-                border-radius: 8px;
+                font-size: 14px;
+                padding: 10px 25px;
+                border-radius: 5px;
                 border: none;
-                margin-top: 15px;
+                margin-top: 10px;
             }
             QPushButton:hover {
                 background-color: #218838;
@@ -313,19 +336,28 @@ class ListeningPage(QWidget):
         self.btn_submit.clicked.connect(self._submit_answer)
         q_layout.addWidget(self.btn_submit, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        layout.addWidget(self.question_frame)
+        layout.addWidget(question_container)
 
-        self.feedback_frame = QFrame()
-        self.feedback_frame.setVisible(False)
-        f_layout = QVBoxLayout(self.feedback_frame)
+        self.feedback_container = QFrame()
+        self.feedback_container.setVisible(False)
+        self.feedback_container.setStyleSheet("""
+            QFrame {
+                background-color: white;
+                border: 1px solid #dee2e6;
+                border-radius: 10px;
+                padding: 20px;
+            }
+        """)
+        f_layout = QVBoxLayout(self.feedback_container)
+        f_layout.setSpacing(10)
 
-        self.feedback_label = QLabel()
-        self.feedback_label.setStyleSheet("font-size: 18px; margin: 10px 0;")
+        self.feedback_label = QLabel("")
+        self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold;")
         self.feedback_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         f_layout.addWidget(self.feedback_label)
 
-        self.word_info_label = QLabel()
-        self.word_info_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-top: 10px;")
+        self.word_info_label = QLabel("")
+        self.word_info_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.word_info_label.setWordWrap(True)
         self.word_info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         f_layout.addWidget(self.word_info_label)
@@ -335,17 +367,20 @@ class ListeningPage(QWidget):
             QPushButton {
                 background-color: #e67e22;
                 color: white;
-                font-size: 16px;
-                padding: 10px 30px;
+                font-size: 14px;
+                padding: 10px 25px;
                 border-radius: 5px;
                 border: none;
-                margin-top: 15px;
+                margin-top: 10px;
+            }
+            QPushButton:hover {
+                background-color: #d35400;
             }
         """)
         self.btn_next.clicked.connect(self._next_question)
         f_layout.addWidget(self.btn_next, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        layout.addWidget(self.feedback_frame)
+        layout.addWidget(self.feedback_container)
         layout.addStretch()
 
         return page
@@ -355,14 +390,15 @@ class ListeningPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
 
         self.result_title = QLabel("🎉 练习完成！")
-        self.result_title.setStyleSheet("font-size: 28px; font-weight: bold; margin-bottom: 20px;")
+        self.result_title.setStyleSheet("font-size: 24px; font-weight: bold;")
         self.result_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.result_title)
 
-        self.result_stats = QLabel()
-        self.result_stats.setStyleSheet("font-size: 18px; margin-bottom: 30px;")
+        self.result_stats = QLabel("")
+        self.result_stats.setStyleSheet("font-size: 16px;")
         self.result_stats.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.result_stats)
 
@@ -371,14 +407,19 @@ class ListeningPage(QWidget):
             QPushButton {
                 background-color: #e67e22;
                 color: white;
-                font-size: 16px;
+                font-size: 14px;
                 padding: 12px 30px;
                 border-radius: 5px;
                 border: none;
             }
+            QPushButton:hover {
+                background-color: #d35400;
+            }
         """)
         btn_again.clicked.connect(lambda: self.stack.setCurrentIndex(0))
         layout.addWidget(btn_again, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        layout.addStretch()
 
         return page
 
@@ -430,7 +471,7 @@ class ListeningPage(QWidget):
             self._show_result()
             return
 
-        self.feedback_frame.setVisible(False)
+        self.feedback_container.setVisible(False)
         self._selected_option = None
         self.option_group.setExclusive(False)
         for btn in self.option_buttons:
@@ -439,12 +480,11 @@ class ListeningPage(QWidget):
             btn.setStyleSheet("""
                 QPushButton {
                     background-color: white;
-                    border: 2px solid #dee2e6;
+                    border: 2px solid #cccccc;
                     border-radius: 8px;
-                    padding: 15px;
-                    font-size: 18px;
+                    padding: 12px;
+                    font-size: 16px;
                     text-align: left;
-                    margin: 5px 0;
                 }
                 QPushButton:hover {
                     border-color: #e67e22;
@@ -458,8 +498,8 @@ class ListeningPage(QWidget):
         self.btn_submit.setEnabled(True)
 
         if self._input_mode == "choice":
-            self.options_frame.setVisible(True)
-            self.input_frame.setVisible(False)
+            self.options_container.setVisible(True)
+            self.input_container.setVisible(False)
             options = self._current_question.options
             for i, btn in enumerate(self.option_buttons):
                 if i < len(options):
@@ -468,11 +508,11 @@ class ListeningPage(QWidget):
                 else:
                     btn.setVisible(False)
         else:
-            self.options_frame.setVisible(False)
-            self.input_frame.setVisible(True)
+            self.options_container.setVisible(False)
+            self.input_container.setVisible(True)
             self.answer_input.setFocus()
 
-        self._start_time = self._timer.start(1000)
+        self._timer.start(1000)
         self._elapsed_ms = 0
 
         QTimer.singleShot(100, self._play_pronunciation)
@@ -534,10 +574,9 @@ class ListeningPage(QWidget):
                             background-color: #d4edda;
                             border: 2px solid #28a745;
                             border-radius: 8px;
-                            padding: 15px;
-                            font-size: 18px;
+                            padding: 12px;
+                            font-size: 16px;
                             text-align: left;
-                            margin: 5px 0;
                         }
                     """)
                 elif i == self._selected_option and not result.is_correct:
@@ -546,10 +585,9 @@ class ListeningPage(QWidget):
                             background-color: #f8d7da;
                             border: 2px solid #dc3545;
                             border-radius: 8px;
-                            padding: 15px;
-                            font-size: 18px;
+                            padding: 12px;
+                            font-size: 16px;
                             text-align: left;
-                            margin: 5px 0;
                         }
                     """)
         else:
@@ -559,17 +597,17 @@ class ListeningPage(QWidget):
 
         if result.is_correct:
             self.feedback_label.setText("✅ 正确！")
-            self.feedback_label.setStyleSheet("font-size: 18px; color: #28a745; margin: 10px 0;")
+            self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #28a745;")
         else:
             self.feedback_label.setText(f"❌ 错误！正确答案: {result.correct_answer}")
-            self.feedback_label.setStyleSheet("font-size: 18px; color: #dc3545; margin: 10px 0;")
+            self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #dc3545;")
 
         word_info = f"释义: {self._current_question.word.definition}"
         if self._current_question.word.phonetic:
             word_info += f" | 音标: {self._current_question.word.phonetic}"
         self.word_info_label.setText(word_info)
 
-        self.feedback_frame.setVisible(True)
+        self.feedback_container.setVisible(True)
 
     def _update_timer(self):
         """更新计时器"""
