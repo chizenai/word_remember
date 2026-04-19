@@ -2,10 +2,10 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLabel, QFrame, QMessageBox, QSpinBox,
-    QStackedWidget, QProgressBar, QRadioButton, QGroupBox, QSizePolicy
+    QStackedWidget, QProgressBar, QRadioButton, QGroupBox
 )
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QKeySequence, QShortcut, QCursor
+from PyQt6.QtGui import QKeySequence, QShortcut
 
 from src.services.storage_service import StorageService
 from src.services.practice_engine import PracticeEngine, PracticeQuestion
@@ -21,10 +21,11 @@ class FlashcardPage(QWidget):
         self._current_question: PracticeQuestion = None
         self._is_flipped = False
         self._setup_ui()
+        self._setup_shortcuts()
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(40, 40, 40, 40)
+        layout.setContentsMargins(30, 30, 30, 30)
 
         self.stack = QStackedWidget()
         layout.addWidget(self.stack)
@@ -38,8 +39,6 @@ class FlashcardPage(QWidget):
         self.result_page = self._create_result_page()
         self.stack.addWidget(self.result_page)
 
-        self._setup_shortcuts()
-
     def _setup_shortcuts(self):
         """设置快捷键"""
         QShortcut(QKeySequence("Space"), self, self._flip_card)
@@ -51,24 +50,43 @@ class FlashcardPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
 
         title = QLabel("🃏 闪卡模式")
-        title.setStyleSheet("font-size: 28px; font-weight: bold; margin-bottom: 20px;")
+        title.setStyleSheet("font-size: 24px; font-weight: bold;")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
         desc = QLabel("正面显示单词，点击显示释义，快速复习、自测")
-        desc.setStyleSheet("font-size: 16px; color: #6c757d; margin-bottom: 30px;")
+        desc.setStyleSheet("font-size: 14px; color: #666666;")
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(desc)
 
         hint_label = QLabel("快捷键: 空格键翻卡 | → 认识 | ← 不认识")
-        hint_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 20px;")
+        hint_label.setStyleSheet("font-size: 13px; color: #999999;")
         hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(hint_label)
 
         mode_group = QGroupBox("练习模式")
+        mode_group.setStyleSheet("""
+            QGroupBox {
+                font-size: 14px;
+                border: 1px solid #cccccc;
+                border-radius: 5px;
+                margin-top: 10px;
+                padding-top: 10px;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 3px;
+            }
+            QRadioButton {
+                font-size: 13px;
+            }
+        """)
         mode_layout = QVBoxLayout(mode_group)
+        mode_layout.setSpacing(5)
 
         self.radio_all = QRadioButton("所有单词")
         self.radio_all.setChecked(True)
@@ -77,44 +95,34 @@ class FlashcardPage(QWidget):
         self.radio_error_prone = QRadioButton("易错单词优先")
         mode_layout.addWidget(self.radio_error_prone)
 
-        mode_group.setStyleSheet("""
-            QGroupBox {
-                font-size: 16px;
-                margin: 20px 0;
-                padding: 15px;
-                border: 1px solid #dee2e6;
-                border-radius: 8px;
-            }
-            QRadioButton {
-                font-size: 14px;
-                margin: 5px 0;
-            }
-        """)
         layout.addWidget(mode_group)
 
-        count_layout = QHBoxLayout()
+        count_container = QWidget()
+        count_layout = QHBoxLayout(count_container)
         count_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        count_layout.setContentsMargins(0, 0, 0, 0)
+
         count_label = QLabel("卡片数量:")
-        count_label.setStyleSheet("font-size: 16px;")
+        count_label.setStyleSheet("font-size: 14px;")
         count_layout.addWidget(count_label)
 
         self.count_spin = QSpinBox()
         self.count_spin.setRange(5, 100)
         self.count_spin.setValue(20)
-        self.count_spin.setStyleSheet("font-size: 16px; padding: 5px;")
+        self.count_spin.setStyleSheet("font-size: 14px; padding: 5px;")
         count_layout.addWidget(self.count_spin)
-        layout.addLayout(count_layout)
+
+        layout.addWidget(count_container)
 
         self.btn_start = QPushButton("🚀 开始复习")
         self.btn_start.setStyleSheet("""
             QPushButton {
                 background-color: #9b59b6;
                 color: white;
-                font-size: 18px;
-                padding: 15px 40px;
-                border-radius: 8px;
+                font-size: 16px;
+                padding: 12px 30px;
+                border-radius: 5px;
                 border: none;
-                margin-top: 20px;
             }
             QPushButton:hover {
                 background-color: #8e44ad;
@@ -123,10 +131,12 @@ class FlashcardPage(QWidget):
         self.btn_start.clicked.connect(self._start_practice)
         layout.addWidget(self.btn_start, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        self.stats_label = QLabel()
-        self.stats_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-top: 30px;")
+        self.stats_label = QLabel("")
+        self.stats_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.stats_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.stats_label)
+
+        layout.addStretch()
 
         return page
 
@@ -134,8 +144,13 @@ class FlashcardPage(QWidget):
         """创建练习页面"""
         page = QWidget()
         layout = QVBoxLayout(page)
+        layout.setSpacing(15)
+        layout.setContentsMargins(20, 20, 20, 20)
 
-        top_layout = QHBoxLayout()
+        top_container = QWidget()
+        top_layout = QHBoxLayout(top_container)
+        top_layout.setContentsMargins(0, 0, 0, 0)
+
         self.progress_bar = QProgressBar()
         self.progress_bar.setStyleSheet("""
             QProgressBar {
@@ -149,90 +164,94 @@ class FlashcardPage(QWidget):
                 border-radius: 4px;
             }
         """)
-        top_layout.addWidget(self.progress_bar)
+        top_layout.addWidget(self.progress_bar, 1)
 
         self.progress_label = QLabel("0 / 0")
-        self.progress_label.setStyleSheet("font-size: 16px; margin-left: 20px; color: #6c757d;")
+        self.progress_label.setStyleSheet("font-size: 14px; margin-left: 15px; color: #666666;")
         top_layout.addWidget(self.progress_label)
-        layout.addLayout(top_layout)
 
-        self.card_frame = QFrame()
-        self.card_frame.setStyleSheet("""
+        layout.addWidget(top_container)
+
+        card_container = QFrame()
+        card_container.setStyleSheet("""
             QFrame {
-                background-color: white;
-                border: 2px solid #dee2e6;
+                background-color: #f8f9fa;
                 border-radius: 15px;
-                padding: 40px;
-            }
-            QFrame:hover {
-                border-color: #9b59b6;
+                padding: 20px;
             }
         """)
-        self.card_frame.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.card_frame.mousePressEvent = self._on_card_click
+        card_container.setCursor(Qt.CursorShape.PointingHandCursor)
+        card_container.mousePressEvent = self._on_card_click
 
-        card_layout = QVBoxLayout(self.card_frame)
+        card_layout = QVBoxLayout(card_container)
+        card_layout.setSpacing(15)
+        card_layout.setContentsMargins(30, 30, 30, 30)
 
         self.card_type_label = QLabel("闪卡模式")
-        self.card_type_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 15px;")
+        self.card_type_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.card_type_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         card_layout.addWidget(self.card_type_label)
 
         self.card_content_label = QLabel("单词")
-        self.card_content_label.setStyleSheet("font-size: 36px; font-weight: bold; color: #2c3e50;")
+        self.card_content_label.setStyleSheet("font-size: 32px; font-weight: bold;")
         self.card_content_label.setWordWrap(True)
         self.card_content_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.card_content_label.setMinimumHeight(120)
+        self.card_content_label.setMinimumHeight(100)
         card_layout.addWidget(self.card_content_label)
 
         self.phonetic_label = QLabel("")
-        self.phonetic_label.setStyleSheet("font-size: 18px; color: #6c757d; margin-top: 10px;")
+        self.phonetic_label.setStyleSheet("font-size: 16px; color: #666666;")
         self.phonetic_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         card_layout.addWidget(self.phonetic_label)
 
         self.hint_label = QLabel("点击卡片或按空格键查看释义")
-        self.hint_label.setStyleSheet("font-size: 14px; color: #adb5bd; margin-top: 20px;")
+        self.hint_label.setStyleSheet("font-size: 13px; color: #999999;")
         self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         card_layout.addWidget(self.hint_label)
 
-        layout.addWidget(self.card_frame, stretch=1)
+        layout.addWidget(card_container, stretch=1)
 
-        self.definition_frame = QFrame()
-        self.definition_frame.setVisible(False)
-        self.definition_frame.setStyleSheet("""
+        self.definition_container = QFrame()
+        self.definition_container.setVisible(False)
+        self.definition_container.setStyleSheet("""
             QFrame {
-                background-color: #f8f9fa;
+                background-color: white;
+                border: 1px solid #dee2e6;
                 border-radius: 10px;
                 padding: 20px;
             }
         """)
-        def_layout = QVBoxLayout(self.definition_frame)
+        def_layout = QVBoxLayout(self.definition_container)
+        def_layout.setSpacing(10)
 
         self.definition_label = QLabel("释义")
-        self.definition_label.setStyleSheet("font-size: 22px; color: #2c3e50;")
+        self.definition_label.setStyleSheet("font-size: 18px;")
         self.definition_label.setWordWrap(True)
         self.definition_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         def_layout.addWidget(self.definition_label)
 
         self.example_label = QLabel("")
-        self.example_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-top: 10px;")
+        self.example_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.example_label.setWordWrap(True)
         self.example_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         def_layout.addWidget(self.example_label)
 
-        layout.addWidget(self.definition_frame)
+        layout.addWidget(self.definition_container)
 
-        btn_layout = QHBoxLayout()
+        btn_container = QWidget()
+        btn_layout = QHBoxLayout(btn_container)
         btn_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        btn_layout.setContentsMargins(0, 0, 0, 0)
+        btn_layout.setSpacing(20)
 
         self.btn_unknown = QPushButton("❌ 不认识")
         self.btn_unknown.setStyleSheet("""
             QPushButton {
                 background-color: #dc3545;
                 color: white;
-                font-size: 16px;
-                padding: 12px 30px;
-                border-radius: 8px;
+                font-size: 14px;
+                padding: 12px 25px;
+                border-radius: 5px;
                 border: none;
             }
             QPushButton:hover {
@@ -248,11 +267,10 @@ class FlashcardPage(QWidget):
             QPushButton {
                 background-color: #28a745;
                 color: white;
-                font-size: 16px;
-                padding: 12px 30px;
-                border-radius: 8px;
+                font-size: 14px;
+                padding: 12px 25px;
+                border-radius: 5px;
                 border: none;
-                margin-left: 20px;
             }
             QPushButton:hover {
                 background-color: #218838;
@@ -262,8 +280,9 @@ class FlashcardPage(QWidget):
         self.btn_known.setEnabled(False)
         btn_layout.addWidget(self.btn_known)
 
-        layout.addLayout(btn_layout)
+        layout.addWidget(btn_container)
         layout.addSpacing(20)
+        layout.addStretch()
 
         return page
 
@@ -272,14 +291,15 @@ class FlashcardPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
 
         self.result_title = QLabel("🎉 复习完成！")
-        self.result_title.setStyleSheet("font-size: 28px; font-weight: bold; margin-bottom: 20px;")
+        self.result_title.setStyleSheet("font-size: 24px; font-weight: bold;")
         self.result_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.result_title)
 
-        self.result_stats = QLabel()
-        self.result_stats.setStyleSheet("font-size: 18px; margin-bottom: 30px;")
+        self.result_stats = QLabel("")
+        self.result_stats.setStyleSheet("font-size: 16px;")
         self.result_stats.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.result_stats)
 
@@ -288,14 +308,19 @@ class FlashcardPage(QWidget):
             QPushButton {
                 background-color: #9b59b6;
                 color: white;
-                font-size: 16px;
+                font-size: 14px;
                 padding: 12px 30px;
                 border-radius: 5px;
                 border: none;
             }
+            QPushButton:hover {
+                background-color: #8e44ad;
+            }
         """)
         btn_again.clicked.connect(lambda: self.stack.setCurrentIndex(0))
         layout.addWidget(btn_again, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        layout.addStretch()
 
         return page
 
@@ -347,13 +372,13 @@ class FlashcardPage(QWidget):
             return
 
         self._is_flipped = False
-        self.definition_frame.setVisible(False)
+        self.definition_container.setVisible(False)
         self.btn_known.setEnabled(False)
         self.btn_unknown.setEnabled(False)
         self.hint_label.setVisible(True)
 
         self.card_content_label.setText(self._current_question.question_text)
-        self.card_content_label.setStyleSheet("font-size: 36px; font-weight: bold; color: #2c3e50;")
+        self.card_content_label.setStyleSheet("font-size: 32px; font-weight: bold;")
 
         if self._current_question.word.phonetic:
             self.phonetic_label.setText(self._current_question.word.phonetic)
@@ -382,14 +407,14 @@ class FlashcardPage(QWidget):
         self._is_flipped = not self._is_flipped
 
         if self._is_flipped:
-            self.card_content_label.setStyleSheet("font-size: 24px; font-weight: bold; color: #9b59b6;")
-            self.definition_frame.setVisible(True)
+            self.card_content_label.setStyleSheet("font-size: 22px; font-weight: bold; color: #9b59b6;")
+            self.definition_container.setVisible(True)
             self.hint_label.setVisible(False)
             self.btn_known.setEnabled(True)
             self.btn_unknown.setEnabled(True)
         else:
-            self.card_content_label.setStyleSheet("font-size: 36px; font-weight: bold; color: #2c3e50;")
-            self.definition_frame.setVisible(False)
+            self.card_content_label.setStyleSheet("font-size: 32px; font-weight: bold;")
+            self.definition_container.setVisible(False)
             self.hint_label.setVisible(True)
             self.btn_known.setEnabled(False)
             self.btn_unknown.setEnabled(False)

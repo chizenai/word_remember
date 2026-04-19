@@ -19,15 +19,15 @@ class FillBlankPage(QWidget):
         self.storage = storage
         self.practice_engine = PracticeEngine(storage)
         self._current_question: PracticeQuestion = None
-        self._start_time = None
         self._timer = QTimer()
         self._timer.timeout.connect(self._update_timer)
         self._elapsed_ms = 0
         self._setup_ui()
+        self._setup_shortcuts()
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(40, 40, 40, 40)
+        layout.setContentsMargins(30, 30, 30, 30)
 
         self.stack = QStackedWidget()
         layout.addWidget(self.stack)
@@ -41,8 +41,6 @@ class FillBlankPage(QWidget):
         self.result_page = self._create_result_page()
         self.stack.addWidget(self.result_page)
 
-        self._setup_shortcuts()
-
     def _setup_shortcuts(self):
         """设置快捷键"""
         QShortcut(QKeySequence("Return"), self, self._submit_answer)
@@ -54,24 +52,43 @@ class FillBlankPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
 
         title = QLabel("📝 填空练习")
-        title.setStyleSheet("font-size: 28px; font-weight: bold; margin-bottom: 20px;")
+        title.setStyleSheet("font-size: 24px; font-weight: bold;")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
         desc = QLabel("给出例句，填写缺失单词，提升应用能力")
-        desc.setStyleSheet("font-size: 16px; color: #6c757d; margin-bottom: 30px;")
+        desc.setStyleSheet("font-size: 14px; color: #666666;")
         desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(desc)
 
         hint_label = QLabel("快捷键: Enter提交答案 | Ctrl+H显示提示")
-        hint_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 20px;")
+        hint_label.setStyleSheet("font-size: 13px; color: #999999;")
         hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(hint_label)
 
         mode_group = QGroupBox("练习模式")
+        mode_group.setStyleSheet("""
+            QGroupBox {
+                font-size: 14px;
+                border: 1px solid #cccccc;
+                border-radius: 5px;
+                margin-top: 10px;
+                padding-top: 10px;
+            }
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 3px;
+            }
+            QRadioButton {
+                font-size: 13px;
+            }
+        """)
         mode_layout = QVBoxLayout(mode_group)
+        mode_layout.setSpacing(5)
 
         self.radio_all = QRadioButton("所有单词")
         self.radio_all.setChecked(True)
@@ -80,44 +97,34 @@ class FillBlankPage(QWidget):
         self.radio_error_prone = QRadioButton("易错单词优先")
         mode_layout.addWidget(self.radio_error_prone)
 
-        mode_group.setStyleSheet("""
-            QGroupBox {
-                font-size: 16px;
-                margin: 20px 0;
-                padding: 15px;
-                border: 1px solid #dee2e6;
-                border-radius: 8px;
-            }
-            QRadioButton {
-                font-size: 14px;
-                margin: 5px 0;
-            }
-        """)
         layout.addWidget(mode_group)
 
-        count_layout = QHBoxLayout()
+        count_container = QWidget()
+        count_layout = QHBoxLayout(count_container)
         count_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        count_layout.setContentsMargins(0, 0, 0, 0)
+
         count_label = QLabel("题目数量:")
-        count_label.setStyleSheet("font-size: 16px;")
+        count_label.setStyleSheet("font-size: 14px;")
         count_layout.addWidget(count_label)
 
         self.count_spin = QSpinBox()
         self.count_spin.setRange(5, 50)
         self.count_spin.setValue(10)
-        self.count_spin.setStyleSheet("font-size: 16px; padding: 5px;")
+        self.count_spin.setStyleSheet("font-size: 14px; padding: 5px;")
         count_layout.addWidget(self.count_spin)
-        layout.addLayout(count_layout)
+
+        layout.addWidget(count_container)
 
         self.btn_start = QPushButton("🚀 开始练习")
         self.btn_start.setStyleSheet("""
             QPushButton {
                 background-color: #27ae60;
                 color: white;
-                font-size: 18px;
-                padding: 15px 40px;
-                border-radius: 8px;
+                font-size: 16px;
+                padding: 12px 30px;
+                border-radius: 5px;
                 border: none;
-                margin-top: 20px;
             }
             QPushButton:hover {
                 background-color: #219a52;
@@ -126,10 +133,12 @@ class FillBlankPage(QWidget):
         self.btn_start.clicked.connect(self._start_practice)
         layout.addWidget(self.btn_start, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        self.stats_label = QLabel()
-        self.stats_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-top: 30px;")
+        self.stats_label = QLabel("")
+        self.stats_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.stats_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.stats_label)
+
+        layout.addStretch()
 
         return page
 
@@ -137,8 +146,13 @@ class FillBlankPage(QWidget):
         """创建练习页面"""
         page = QWidget()
         layout = QVBoxLayout(page)
+        layout.setSpacing(15)
+        layout.setContentsMargins(20, 20, 20, 20)
 
-        top_layout = QHBoxLayout()
+        top_container = QWidget()
+        top_layout = QHBoxLayout(top_container)
+        top_layout.setContentsMargins(0, 0, 0, 0)
+
         self.progress_bar = QProgressBar()
         self.progress_bar.setStyleSheet("""
             QProgressBar {
@@ -152,59 +166,64 @@ class FillBlankPage(QWidget):
                 border-radius: 4px;
             }
         """)
-        top_layout.addWidget(self.progress_bar)
+        top_layout.addWidget(self.progress_bar, 1)
 
         self.timer_label = QLabel("⏱ 00:00")
-        self.timer_label.setStyleSheet("font-size: 16px; margin-left: 20px;")
+        self.timer_label.setStyleSheet("font-size: 14px; margin-left: 15px;")
         top_layout.addWidget(self.timer_label)
-        layout.addLayout(top_layout)
 
-        self.question_frame = QFrame()
-        self.question_frame.setStyleSheet("""
+        layout.addWidget(top_container)
+
+        question_container = QFrame()
+        question_container.setStyleSheet("""
             QFrame {
                 background-color: #f8f9fa;
                 border-radius: 10px;
-                padding: 30px;
+                padding: 20px;
             }
         """)
-        q_layout = QVBoxLayout(self.question_frame)
+        q_layout = QVBoxLayout(question_container)
+        q_layout.setSpacing(15)
+        q_layout.setContentsMargins(30, 30, 30, 30)
 
         self.type_label = QLabel("填空练习")
-        self.type_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 15px;")
+        self.type_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.type_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         q_layout.addWidget(self.type_label)
 
-        self.question_label = QLabel("例句")
-        self.question_label.setStyleSheet("font-size: 22px; margin-bottom: 20px; font-family: 'Microsoft YaHei', 'SimHei', sans-serif;")
+        self.question_label = QLabel("")
+        self.question_label.setStyleSheet("font-size: 18px; font-weight: bold;")
         self.question_label.setWordWrap(True)
         self.question_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.question_label.setMinimumWidth(400)
-        self.question_label.setMinimumHeight(80)
+        self.question_label.setMinimumHeight(60)
         q_layout.addWidget(self.question_label)
 
         self.definition_label = QLabel("")
-        self.definition_label.setStyleSheet("font-size: 16px; color: #6c757d; margin-bottom: 20px;")
+        self.definition_label.setStyleSheet("font-size: 14px; color: #666666;")
         self.definition_label.setWordWrap(True)
         self.definition_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         q_layout.addWidget(self.definition_label)
 
         self.hint_label = QLabel("")
-        self.hint_label.setStyleSheet("font-size: 14px; color: #e67e22; margin-bottom: 15px;")
+        self.hint_label.setStyleSheet("font-size: 13px; color: #e67e22;")
         self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.hint_label.setVisible(False)
         q_layout.addWidget(self.hint_label)
 
-        input_layout = QHBoxLayout()
+        input_container = QWidget()
+        input_layout = QHBoxLayout(input_container)
         input_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        input_layout.setContentsMargins(0, 0, 0, 0)
+        input_layout.setSpacing(10)
 
         self.answer_input = QLineEdit()
         self.answer_input.setStyleSheet("""
             QLineEdit {
-                font-size: 20px;
-                padding: 12px;
-                border: 2px solid #dee2e6;
-                border-radius: 8px;
-                min-width: 300px;
+                font-size: 18px;
+                padding: 10px;
+                border: 2px solid #cccccc;
+                border-radius: 5px;
+                min-width: 250px;
             }
             QLineEdit:focus {
                 border-color: #27ae60;
@@ -213,8 +232,13 @@ class FillBlankPage(QWidget):
         self.answer_input.setPlaceholderText("请填写缺失的单词...")
         input_layout.addWidget(self.answer_input)
 
-        btn_layout = QHBoxLayout()
+        q_layout.addWidget(input_container)
+
+        btn_container = QWidget()
+        btn_layout = QHBoxLayout(btn_container)
         btn_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        btn_layout.setContentsMargins(0, 0, 0, 0)
+        btn_layout.setSpacing(15)
 
         self.btn_hint = QPushButton("💡 提示 (Ctrl+H)")
         self.btn_hint.setStyleSheet("""
@@ -223,9 +247,8 @@ class FillBlankPage(QWidget):
                 color: white;
                 font-size: 14px;
                 padding: 10px 20px;
-                border-radius: 8px;
+                border-radius: 5px;
                 border: none;
-                margin-right: 10px;
             }
             QPushButton:hover {
                 background-color: #e67e22;
@@ -239,9 +262,9 @@ class FillBlankPage(QWidget):
             QPushButton {
                 background-color: #27ae60;
                 color: white;
-                font-size: 16px;
+                font-size: 14px;
                 padding: 10px 25px;
-                border-radius: 8px;
+                border-radius: 5px;
                 border: none;
             }
             QPushButton:hover {
@@ -251,28 +274,36 @@ class FillBlankPage(QWidget):
         self.btn_submit.clicked.connect(self._submit_answer)
         btn_layout.addWidget(self.btn_submit)
 
-        q_layout.addLayout(input_layout)
-        q_layout.addLayout(btn_layout)
+        q_layout.addWidget(btn_container)
 
-        layout.addWidget(self.question_frame)
+        layout.addWidget(question_container)
 
-        self.feedback_frame = QFrame()
-        self.feedback_frame.setVisible(False)
-        f_layout = QVBoxLayout(self.feedback_frame)
+        self.feedback_container = QFrame()
+        self.feedback_container.setVisible(False)
+        self.feedback_container.setStyleSheet("""
+            QFrame {
+                background-color: white;
+                border: 1px solid #dee2e6;
+                border-radius: 10px;
+                padding: 20px;
+            }
+        """)
+        f_layout = QVBoxLayout(self.feedback_container)
+        f_layout.setSpacing(10)
 
-        self.feedback_label = QLabel()
-        self.feedback_label.setStyleSheet("font-size: 18px; margin: 10px 0;")
+        self.feedback_label = QLabel("")
+        self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold;")
         self.feedback_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         f_layout.addWidget(self.feedback_label)
 
-        self.complete_sentence_label = QLabel()
-        self.complete_sentence_label.setStyleSheet("font-size: 16px; color: #2c3e50; margin-top: 10px;")
+        self.complete_sentence_label = QLabel("")
+        self.complete_sentence_label.setStyleSheet("font-size: 14px;")
         self.complete_sentence_label.setWordWrap(True)
         self.complete_sentence_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         f_layout.addWidget(self.complete_sentence_label)
 
-        self.phonetic_label = QLabel()
-        self.phonetic_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-top: 10px;")
+        self.phonetic_label = QLabel("")
+        self.phonetic_label.setStyleSheet("font-size: 13px; color: #666666;")
         self.phonetic_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         f_layout.addWidget(self.phonetic_label)
 
@@ -281,17 +312,20 @@ class FillBlankPage(QWidget):
             QPushButton {
                 background-color: #27ae60;
                 color: white;
-                font-size: 16px;
-                padding: 10px 30px;
+                font-size: 14px;
+                padding: 10px 25px;
                 border-radius: 5px;
                 border: none;
-                margin-top: 15px;
+                margin-top: 10px;
+            }
+            QPushButton:hover {
+                background-color: #219a52;
             }
         """)
         self.btn_next.clicked.connect(self._next_question)
         f_layout.addWidget(self.btn_next, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        layout.addWidget(self.feedback_frame)
+        layout.addWidget(self.feedback_container)
         layout.addStretch()
 
         return page
@@ -301,14 +335,15 @@ class FillBlankPage(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.setSpacing(20)
 
         self.result_title = QLabel("🎉 练习完成！")
-        self.result_title.setStyleSheet("font-size: 28px; font-weight: bold; margin-bottom: 20px;")
+        self.result_title.setStyleSheet("font-size: 24px; font-weight: bold;")
         self.result_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.result_title)
 
-        self.result_stats = QLabel()
-        self.result_stats.setStyleSheet("font-size: 18px; margin-bottom: 30px;")
+        self.result_stats = QLabel("")
+        self.result_stats.setStyleSheet("font-size: 16px;")
         self.result_stats.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.result_stats)
 
@@ -317,14 +352,19 @@ class FillBlankPage(QWidget):
             QPushButton {
                 background-color: #27ae60;
                 color: white;
-                font-size: 16px;
+                font-size: 14px;
                 padding: 12px 30px;
                 border-radius: 5px;
                 border: none;
             }
+            QPushButton:hover {
+                background-color: #219a52;
+            }
         """)
         btn_again.clicked.connect(lambda: self.stack.setCurrentIndex(0))
         layout.addWidget(btn_again, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        layout.addStretch()
 
         return page
 
@@ -376,7 +416,7 @@ class FillBlankPage(QWidget):
             self._show_result()
             return
 
-        self.feedback_frame.setVisible(False)
+        self.feedback_container.setVisible(False)
         self.hint_label.setVisible(False)
         self.answer_input.clear()
         self.answer_input.setEnabled(True)
@@ -387,7 +427,7 @@ class FillBlankPage(QWidget):
         self.question_label.setText(self._current_question.question_text)
         self.definition_label.setText(f"单词释义: {self._current_question.word.definition}")
 
-        self._start_time = self._timer.start(1000)
+        self._timer.start(1000)
         self._elapsed_ms = 0
 
     def _show_hint(self):
@@ -437,15 +477,14 @@ class FillBlankPage(QWidget):
 
         if result.is_correct:
             self.feedback_label.setText("✅ 正确！")
-            self.feedback_label.setStyleSheet("font-size: 18px; color: #28a745; margin: 10px 0;")
+            self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #28a745;")
         else:
             self.feedback_label.setText(f"❌ 错误！正确答案: {result.correct_answer}")
-            self.feedback_label.setStyleSheet("font-size: 18px; color: #dc3545; margin: 10px 0;")
+            self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #dc3545;")
 
         if self._current_question.word.example:
             import re
             example = self._current_question.word.example
-            word_lower = self._current_question.correct_answer.lower()
             pattern = re.compile(r'\b' + re.escape(self._current_question.correct_answer) + r'\b', re.IGNORECASE)
 
             def highlight_word(match):
@@ -462,7 +501,7 @@ class FillBlankPage(QWidget):
         else:
             self.phonetic_label.setText("")
 
-        self.feedback_frame.setVisible(True)
+        self.feedback_container.setVisible(True)
 
     def _update_timer(self):
         """更新计时器"""
