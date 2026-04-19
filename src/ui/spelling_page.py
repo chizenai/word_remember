@@ -19,11 +19,11 @@ class SpellingPage(QWidget):
         self.storage = storage
         self.practice_engine = PracticeEngine(storage)
         self._current_question: PracticeQuestion = None
-        self._start_time = None
         self._timer = QTimer()
         self._timer.timeout.connect(self._update_timer)
         self._elapsed_ms = 0
         self._setup_ui()
+        self._setup_shortcuts()
 
     def _setup_ui(self):
         layout = QVBoxLayout(self)
@@ -40,8 +40,6 @@ class SpellingPage(QWidget):
 
         self.result_page = self._create_result_page()
         self.stack.addWidget(self.result_page)
-
-        self._setup_shortcuts()
 
     def _setup_shortcuts(self):
         """设置快捷键"""
@@ -153,15 +151,15 @@ class SpellingPage(QWidget):
         top_layout.addWidget(self.timer_label)
         layout.addLayout(top_layout)
 
-        self.question_frame = QFrame()
-        self.question_frame.setStyleSheet("""
+        question_frame = QFrame()
+        question_frame.setStyleSheet("""
             QFrame {
                 background-color: #f8f9fa;
                 border-radius: 10px;
                 padding: 30px;
             }
         """)
-        q_layout = QVBoxLayout(self.question_frame)
+        q_layout = QVBoxLayout(question_frame)
 
         self.type_label = QLabel("拼写练习")
         self.type_label.setStyleSheet("font-size: 14px; color: #6c757d; margin-bottom: 10px;")
@@ -169,10 +167,10 @@ class SpellingPage(QWidget):
         q_layout.addWidget(self.type_label)
 
         self.question_label = QLabel("题目")
-        self.question_label.setStyleSheet("font-size: 22px; margin-bottom: 30px; font-family: 'Microsoft YaHei', 'SimHei', sans-serif;")
+        self.question_label.setStyleSheet("font-size: 22px; margin-bottom: 30px;")
         self.question_label.setWordWrap(True)
         self.question_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.question_label.setMinimumWidth(400)
+        self.question_label.setMinimumHeight(80)
         q_layout.addWidget(self.question_label)
 
         self.phonetic_label = QLabel("")
@@ -224,7 +222,7 @@ class SpellingPage(QWidget):
         self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         q_layout.addWidget(self.hint_label)
 
-        layout.addWidget(self.question_frame)
+        layout.addWidget(question_frame)
 
         self.feedback_frame = QFrame()
         self.feedback_frame.setVisible(False)
@@ -344,6 +342,7 @@ class SpellingPage(QWidget):
         self.answer_input.clear()
         self.answer_input.setEnabled(True)
         self.answer_input.setFocus()
+        self.btn_submit.setEnabled(True)
 
         self.question_label.setText(self._current_question.question_text)
 
@@ -352,7 +351,7 @@ class SpellingPage(QWidget):
         else:
             self.phonetic_label.setText("")
 
-        self._start_time = self._timer.start(1000)
+        self._timer.start(1000)
         self._elapsed_ms = 0
 
     def _update_timer(self):
