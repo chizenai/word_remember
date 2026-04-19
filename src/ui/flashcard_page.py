@@ -193,10 +193,11 @@ class FlashcardPage(QWidget):
         card_layout.addWidget(self.card_type_label)
 
         self.card_content_label = QLabel("单词")
-        self.card_content_label.setStyleSheet("font-size: 32px; font-weight: bold;")
+        self.card_content_label.setStyleSheet("font-size: 32px; font-weight: bold; font-family: 'Microsoft YaHei', 'SimHei', sans-serif;")
         self.card_content_label.setWordWrap(True)
         self.card_content_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.card_content_label.setMinimumHeight(100)
+        self.card_content_label.setMinimumWidth(400)
         card_layout.addWidget(self.card_content_label)
 
         self.phonetic_label = QLabel("")

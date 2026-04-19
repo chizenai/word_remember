@@ -266,32 +266,26 @@ class ListeningPage(QWidget):
         options_layout.setContentsMargins(0, 0, 0, 0)
 
         self.option_buttons = []
-        self.option_group = QButtonGroup(self)
         for i in range(4):
             btn = QPushButton()
             btn.setStyleSheet("""
                 QPushButton {
                     background-color: white;
-                    border: 2px solid #cccccc;
+                    border: 2px solid #dee2e6;
                     border-radius: 8px;
-                    padding: 12px;
-                    font-size: 16px;
+                    padding: 15px;
+                    font-size: 18px;
                     text-align: left;
+                    margin: 5px 0;
                 }
                 QPushButton:hover {
                     border-color: #e67e22;
                     background-color: #fff5eb;
                 }
-                QPushButton:checked {
-                    border-color: #e67e22;
-                    background-color: #fff5eb;
-                }
             """)
-            btn.setCheckable(True)
             btn.clicked.connect(lambda checked, idx=i: self._select_option(idx))
             options_layout.addWidget(btn)
             self.option_buttons.append(btn)
-            self.option_group.addButton(btn, i)
 
         q_layout.addWidget(self.options_container)
 
@@ -473,25 +467,6 @@ class ListeningPage(QWidget):
 
         self.feedback_container.setVisible(False)
         self._selected_option = None
-        self.option_group.setExclusive(False)
-        for btn in self.option_buttons:
-            btn.setChecked(False)
-            btn.setEnabled(True)
-            btn.setStyleSheet("""
-                QPushButton {
-                    background-color: white;
-                    border: 2px solid #cccccc;
-                    border-radius: 8px;
-                    padding: 12px;
-                    font-size: 16px;
-                    text-align: left;
-                }
-                QPushButton:hover {
-                    border-color: #e67e22;
-                    background-color: #fff5eb;
-                }
-            """)
-        self.option_group.setExclusive(True)
 
         self.answer_input.clear()
         self.answer_input.setEnabled(True)
@@ -503,8 +478,24 @@ class ListeningPage(QWidget):
             options = self._current_question.options
             for i, btn in enumerate(self.option_buttons):
                 if i < len(options):
-                    btn.setText(f"{i + 1}. {options[i].spelling}")
+                    btn.setText(options[i].spelling)
                     btn.setVisible(True)
+                    btn.setEnabled(True)
+                    btn.setStyleSheet("""
+                        QPushButton {
+                            background-color: white;
+                            border: 2px solid #dee2e6;
+                            border-radius: 8px;
+                            padding: 15px;
+                            font-size: 18px;
+                            text-align: left;
+                            margin: 5px 0;
+                        }
+                        QPushButton:hover {
+                            border-color: #e67e22;
+                            background-color: #fff5eb;
+                        }
+                    """)
                 else:
                     btn.setVisible(False)
         else:
@@ -527,86 +518,113 @@ class ListeningPage(QWidget):
         """选择选项"""
         if self._input_mode != "choice":
             return
-        if idx < len(self.option_buttons) and self.option_buttons[idx].isEnabled():
-            self._selected_option = idx
-
-    def _submit_answer(self):
-        """提交答案"""
-        if not self._current_question:
+        if not self._current_question or not self.option_buttons[idx].isEnabled():
             return
-
-        if self._input_mode == "choice":
-            if self._selected_option is None:
-                QMessageBox.information(self, "提示", "请先选择一个选项")
-                return
-            selected_word = self._current_question.options[self._selected_option]
-            user_answer = selected_word.spelling
-        else:
-            user_answer = self.answer_input.text().strip()
-            if not user_answer:
-                QMessageBox.information(self, "提示", "请输入单词")
-                return
-
+        
+        selected_word = self._current_question.options[idx]
+        self._selected_option = idx
+        
         self._timer.stop()
         time_spent = self._elapsed_ms
-
+        
         result = self.practice_engine.submit_answer(
             self._current_question,
-            user_answer,
+            selected_word.spelling,
             time_spent
         )
-
+        
         self._answered_count += 1
         self.progress_bar.setValue(self._answered_count)
-
-        if self._input_mode == "choice":
-            for btn in self.option_buttons:
-                btn.setEnabled(False)
-
-            for i, btn in enumerate(self.option_buttons):
-                if i >= len(self._current_question.options):
-                    continue
-
-                word = self._current_question.options[i]
-                if word.id == self._current_question.word.id:
-                    btn.setStyleSheet("""
-                        QPushButton {
-                            background-color: #d4edda;
-                            border: 2px solid #28a745;
-                            border-radius: 8px;
-                            padding: 12px;
-                            font-size: 16px;
-                            text-align: left;
-                        }
-                    """)
-                elif i == self._selected_option and not result.is_correct:
-                    btn.setStyleSheet("""
-                        QPushButton {
-                            background-color: #f8d7da;
-                            border: 2px solid #dc3545;
-                            border-radius: 8px;
-                            padding: 12px;
-                            font-size: 16px;
-                            text-align: left;
-                        }
-                    """)
-        else:
-            self.answer_input.setEnabled(False)
-
+        
+        for btn in self.option_buttons:
+            btn.setEnabled(False)
+        
+        for i, btn in enumerate(self.option_buttons):
+            if i >= len(self._current_question.options):
+                continue
+            
+            word = self._current_question.options[i]
+            if word.id == self._current_question.word.id:
+                btn.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d4edda;
+                        border: 2px solid #28a745;
+                        border-radius: 8px;
+                        padding: 15px;
+                        font-size: 18px;
+                        text-align: left;
+                        margin: 5px 0;
+                    }
+                """)
+            elif i == self._selected_option and not result.is_correct:
+                btn.setStyleSheet("""
+                    QPushButton {
+                        background-color: #f8d7da;
+                        border: 2px solid #dc3545;
+                        border-radius: 8px;
+                        padding: 15px;
+                        font-size: 18px;
+                        text-align: left;
+                        margin: 5px 0;
+                    }
+                """)
+        
         self.btn_submit.setEnabled(False)
-
+        
         if result.is_correct:
             self.feedback_label.setText("✅ 正确！")
             self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #28a745;")
         else:
             self.feedback_label.setText(f"❌ 错误！正确答案: {result.correct_answer}")
             self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #dc3545;")
-
+        
         word_info = f"释义: {self._current_question.word.definition}"
         if self._current_question.word.phonetic:
             word_info += f" | 音标: {self._current_question.word.phonetic}"
         self.word_info_label.setText(word_info)
+        
+        self.feedback_container.setVisible(True)
 
+    def _submit_answer(self):
+        """提交答案（仅用于输入模式）"""
+        if not self._current_question:
+            return
+        
+        if self._input_mode != "input":
+            return
+        
+        user_answer = self.answer_input.text().strip()
+        if not user_answer:
+            QMessageBox.information(self, "提示", "请输入单词")
+            return
+        
+        self._timer.stop()
+        time_spent = self._elapsed_ms
+        
+        result = self.practice_engine.submit_answer(
+            self._current_question,
+            user_answer,
+            time_spent
+        )
+        
+        self._answered_count += 1
+        self.progress_bar.setValue(self._answered_count)
+        
+        self.answer_input.setEnabled(False)
+        self.btn_submit.setEnabled(False)
+        
+        if result.is_correct:
+            self.feedback_label.setText("✅ 正确！")
+            self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #28a745;")
+        else:
+            self.feedback_label.setText(f"❌ 错误！正确答案: {result.correct_answer}")
+            self.feedback_label.setStyleSheet("font-size: 16px; font-weight: bold; color: #dc3545;")
+        
+        word_info = f"释义: {self._current_question.word.definition}"
+        if self._current_question.word.phonetic:
+            word_info += f" | 音标: {self._current_question.word.phonetic}"
+        self.word_info_label.setText(word_info)
+        
         self.feedback_container.setVisible(True)
 
     def _update_timer(self):
