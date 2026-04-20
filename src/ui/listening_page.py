@@ -275,6 +275,7 @@ class ListeningPage(QWidget):
                     border-radius: 8px;
                     padding: 15px;
                     font-size: 18px;
+                    color: #333333;
                     text-align: left;
                     margin: 5px 0;
                 }
@@ -504,6 +505,7 @@ class ListeningPage(QWidget):
                             border-radius: 8px;
                             padding: 15px;
                             font-size: 18px;
+                            color: #333333;
                             text-align: left;
                             margin: 5px 0;
                         }
@@ -596,6 +598,7 @@ class ListeningPage(QWidget):
                         border-radius: 8px;
                         padding: 15px;
                         font-size: 18px;
+                        color: #333333;
                         text-align: left;
                         margin: 5px 0;
                     }
@@ -608,6 +611,7 @@ class ListeningPage(QWidget):
                         border-radius: 8px;
                         padding: 15px;
                         font-size: 18px;
+                        color: #333333;
                         text-align: left;
                         margin: 5px 0;
                     }
