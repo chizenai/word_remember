@@ -475,10 +475,26 @@ class ListeningPage(QWidget):
         if self._input_mode == "choice":
             self.options_container.setVisible(True)
             self.input_container.setVisible(False)
-            options = self._current_question.options
+            
+            options = []
+            if self._current_question and hasattr(self._current_question, 'options'):
+                raw_options = self._current_question.options
+                if raw_options:
+                    options = [
+                        opt for opt in raw_options 
+                        if opt and hasattr(opt, 'spelling') and opt.spelling and opt.spelling.strip()
+                    ]
+            
+            if not options and self._current_question and hasattr(self._current_question, 'word'):
+                word = self._current_question.word
+                if word and hasattr(word, 'spelling') and word.spelling and word.spelling.strip():
+                    options = [word]
+            
             for i, btn in enumerate(self.option_buttons):
                 if i < len(options):
-                    btn.setText(options[i].spelling)
+                    word = options[i]
+                    display_text = word.spelling.strip() if hasattr(word, 'spelling') else f"选项 {i+1}"
+                    btn.setText(display_text)
                     btn.setVisible(True)
                     btn.setEnabled(True)
                     btn.setStyleSheet("""
@@ -512,7 +528,13 @@ class ListeningPage(QWidget):
         """播放发音"""
         if not self._current_question:
             return
-        self.tts_service.speak(self._current_question.word.spelling, "en")
+        
+        if not hasattr(self._current_question, 'word') or not self._current_question.word:
+            return
+        
+        word = self._current_question.word
+        if hasattr(word, 'spelling') and word.spelling and word.spelling.strip():
+            self.tts_service.speak(word.spelling.strip(), "en")
 
     def _select_option(self, idx: int):
         """选择选项"""
@@ -521,15 +543,33 @@ class ListeningPage(QWidget):
         if not self._current_question or not self.option_buttons[idx].isEnabled():
             return
         
-        selected_word = self._current_question.options[idx]
+        options = []
+        if hasattr(self._current_question, 'options') and self._current_question.options:
+            options = [
+                opt for opt in self._current_question.options 
+                if opt and hasattr(opt, 'spelling') and opt.spelling and opt.spelling.strip()
+            ]
+        
+        if not options:
+            if hasattr(self._current_question, 'word') and self._current_question.word:
+                word = self._current_question.word
+                if hasattr(word, 'spelling') and word.spelling and word.spelling.strip():
+                    options = [word]
+        
+        if not options or idx >= len(options):
+            return
+        
+        selected_word = options[idx]
         self._selected_option = idx
         
         self._timer.stop()
         time_spent = self._elapsed_ms
         
+        selected_spelling = selected_word.spelling.strip() if hasattr(selected_word, 'spelling') else ""
+        
         result = self.practice_engine.submit_answer(
             self._current_question,
-            selected_word.spelling,
+            selected_spelling,
             time_spent
         )
         
@@ -539,12 +579,16 @@ class ListeningPage(QWidget):
         for btn in self.option_buttons:
             btn.setEnabled(False)
         
+        correct_word = None
+        if hasattr(self._current_question, 'word') and self._current_question.word:
+            correct_word = self._current_question.word
+        
         for i, btn in enumerate(self.option_buttons):
-            if i >= len(self._current_question.options):
+            if i >= len(options):
                 continue
             
-            word = self._current_question.options[i]
-            if word.id == self._current_question.word.id:
+            word = options[i]
+            if correct_word and hasattr(word, 'id') and hasattr(correct_word, 'id') and word.id == correct_word.id:
                 btn.setStyleSheet("""
                     QPushButton {
                         background-color: #d4edda;

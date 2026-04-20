@@ -245,7 +245,10 @@ class PracticeEngine:
         count: int
     ) -> list[Word]:
         """获取干扰单词"""
-        other_words = [w for w in all_words if w.id != correct_word.id]
+        other_words = [
+            w for w in all_words 
+            if w.id != correct_word.id and w.spelling and w.spelling.strip()
+        ]
 
         if not other_words:
             return []
