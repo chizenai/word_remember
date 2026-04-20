@@ -275,13 +275,12 @@ class ListeningPage(QWidget):
                     border-radius: 8px;
                     padding: 15px;
                     font-size: 18px;
-                    color: black;
                     text-align: left;
                     margin: 5px 0;
                 }
                 QPushButton:hover {
-                    border-color: #e67e22;
-                    background-color: #fff5eb;
+                    border-color: #3498db;
+                    background-color: #f0f7ff;
                 }
             """)
             btn.clicked.connect(lambda checked, idx=i: self._select_option(idx))
@@ -490,13 +489,12 @@ class ListeningPage(QWidget):
                             border-radius: 8px;
                             padding: 15px;
                             font-size: 18px;
-                            color: black;
                             text-align: left;
                             margin: 5px 0;
                         }
                         QPushButton:hover {
-                            border-color: #e67e22;
-                            background-color: #fff5eb;
+                            border-color: #3498db;
+                            background-color: #f0f7ff;
                         }
                     """)
                 else:
@@ -567,7 +565,6 @@ class ListeningPage(QWidget):
                         border-radius: 8px;
                         padding: 15px;
                         font-size: 18px;
-                        color: black;
                         text-align: left;
                         margin: 5px 0;
                     }
@@ -580,7 +577,6 @@ class ListeningPage(QWidget):
                         border-radius: 8px;
                         padding: 15px;
                         font-size: 18px;
-                        color: black;
                         text-align: left;
                         margin: 5px 0;
                     }
