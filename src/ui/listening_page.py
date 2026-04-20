@@ -477,25 +477,10 @@ class ListeningPage(QWidget):
             self.options_container.setVisible(True)
             self.input_container.setVisible(False)
             
-            options = []
-            if self._current_question and hasattr(self._current_question, 'options'):
-                raw_options = self._current_question.options
-                if raw_options:
-                    options = [
-                        opt for opt in raw_options 
-                        if opt and hasattr(opt, 'spelling') and opt.spelling and opt.spelling.strip()
-                    ]
-            
-            if not options and self._current_question and hasattr(self._current_question, 'word'):
-                word = self._current_question.word
-                if word and hasattr(word, 'spelling') and word.spelling and word.spelling.strip():
-                    options = [word]
-            
+            options = self._current_question.options
             for i, btn in enumerate(self.option_buttons):
                 if i < len(options):
-                    word = options[i]
-                    display_text = word.spelling.strip() if hasattr(word, 'spelling') else f"选项 {i+1}"
-                    btn.setText(display_text)
+                    btn.setText(options[i].spelling)
                     btn.setVisible(True)
                     btn.setEnabled(True)
                     btn.setStyleSheet("""
@@ -506,8 +491,6 @@ class ListeningPage(QWidget):
                             padding: 15px;
                             font-size: 18px;
                             color: #333333;
-                            text-align: left;
-                            margin: 5px 0;
                         }
                         QPushButton:hover {
                             border-color: #e67e22;
@@ -545,19 +528,7 @@ class ListeningPage(QWidget):
         if not self._current_question or not self.option_buttons[idx].isEnabled():
             return
         
-        options = []
-        if hasattr(self._current_question, 'options') and self._current_question.options:
-            options = [
-                opt for opt in self._current_question.options 
-                if opt and hasattr(opt, 'spelling') and opt.spelling and opt.spelling.strip()
-            ]
-        
-        if not options:
-            if hasattr(self._current_question, 'word') and self._current_question.word:
-                word = self._current_question.word
-                if hasattr(word, 'spelling') and word.spelling and word.spelling.strip():
-                    options = [word]
-        
+        options = self._current_question.options
         if not options or idx >= len(options):
             return
         
@@ -567,11 +538,9 @@ class ListeningPage(QWidget):
         self._timer.stop()
         time_spent = self._elapsed_ms
         
-        selected_spelling = selected_word.spelling.strip() if hasattr(selected_word, 'spelling') else ""
-        
         result = self.practice_engine.submit_answer(
             self._current_question,
-            selected_spelling,
+            selected_word.spelling,
             time_spent
         )
         
@@ -581,16 +550,14 @@ class ListeningPage(QWidget):
         for btn in self.option_buttons:
             btn.setEnabled(False)
         
-        correct_word = None
-        if hasattr(self._current_question, 'word') and self._current_question.word:
-            correct_word = self._current_question.word
+        correct_word = self._current_question.word
         
         for i, btn in enumerate(self.option_buttons):
             if i >= len(options):
                 continue
             
             word = options[i]
-            if correct_word and hasattr(word, 'id') and hasattr(correct_word, 'id') and word.id == correct_word.id:
+            if word.id == correct_word.id:
                 btn.setStyleSheet("""
                     QPushButton {
                         background-color: #d4edda;
@@ -599,8 +566,6 @@ class ListeningPage(QWidget):
                         padding: 15px;
                         font-size: 18px;
                         color: #333333;
-                        text-align: left;
-                        margin: 5px 0;
                     }
                 """)
             elif i == self._selected_option and not result.is_correct:
@@ -612,8 +577,6 @@ class ListeningPage(QWidget):
                         padding: 15px;
                         font-size: 18px;
                         color: #333333;
-                        text-align: left;
-                        margin: 5px 0;
                     }
                 """)
         
